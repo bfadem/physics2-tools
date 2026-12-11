@@ -1,0 +1,9 @@
+# Never commit credentials or student data
+.canvas_env.sh
+*.env
+.env*
+*token*
+*secret*
+*.csv
+*.xlsx
+.DS_Store

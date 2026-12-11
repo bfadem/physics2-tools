@@ -58,6 +58,7 @@ th{font-weight:500;color:var(--soft)}
 #msg{font-size:13px;color:var(--soft);min-height:1.2em}
 svg text{font-family:"Hanken Grotesk",system-ui,sans-serif}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+footer.credit{color:var(--soft);font-size:13px;padding:14px max(3vw,16px) 24px;border-top:1px solid var(--rule);margin-top:8px}footer.credit a{color:var(--soft);font-weight:400;font-size:13px;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -120,6 +121,7 @@ svg text{font-family:"Hanken Grotesk",system-ui,sans-serif}
     <div class="row"><button id="bCopy">Copy picture</button><span id="msg" role="status"></span></div>
   </aside>
 </main>
+<footer class="credit">Made by Brett Fadem, Muhlenberg College &middot; <a href="https://github.com/bfadem/physics2-tools/blob/main/LICENSE">MIT License</a> &middot; <a href="https://github.com/bfadem/physics2-tools">Source on GitHub</a></footer>
 <script>
 {
 const K=8.9875517923e9, NC=1e-9, GRID_M=0.10;

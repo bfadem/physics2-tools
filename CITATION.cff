@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use these pages in teaching or research, please cite them as below."
+title: "General Physics 2 tools: interactive pages for introductory electricity and magnetism"
+type: software
+authors:
+  - family-names: Fadem
+    given-names: Brett
+    affiliation: Muhlenberg College
+    orcid: "https://orcid.org/0009-0001-6519-6177"
+license: MIT
+repository-code: "https://github.com/bfadem/physics2-tools"
+url: "https://bfadem.github.io/physics2-tools/"
+keywords:
+  - physics education
+  - electric field
+  - interactive simulation
+  - General Physics 2
