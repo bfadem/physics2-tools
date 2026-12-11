@@ -8,6 +8,7 @@ authors:
     affiliation: Muhlenberg College
     orcid: "https://orcid.org/0009-0001-6519-6177"
 license: MIT
+doi: 10.5281/zenodo.25108367
 repository-code: "https://github.com/bfadem/physics2-tools"
 url: "https://bfadem.github.io/physics2-tools/"
 keywords:
