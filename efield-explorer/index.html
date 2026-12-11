@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electric field explorer</title>
+<meta name="claude:search" content="An interactive electric field explorer for point charges. Drag charges on a grid, change their values, and see field lines plus the field or force arrows each source charge produces at a chosen target charge, with the net vector and its components. Looks like a clean physics textbook diagram with blue positive and red negative charges. Also known as a field line simulator, superposition visualizer, or Coulomb's law sandbox.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121417);--ink:light-dark(#111214,#e9e9e6);--soft:light-dark(#5d6168,#a4a8ae);
+--panel:light-dark(#f2f2ef,#1b1e22);--rule:light-dark(#d8d8d4,#2c3036);--grid:light-dark(#ececea,#1f2328);--axis:light-dark(#b9bbb8,#454a52);
+--line:light-dark(#2a2b2e,#c9ccd1);--pos:light-dark(#2e6fba,#5b9be0);--neg:light-dark(#c0392b,#e2655d);--net:light-dark(#1f9a55,#3fc57a);--gold:#f2c200;--focus:light-dark(#2e6fba,#7fb2ea)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+header{padding:18px max(3vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em}
+header p{margin:0;color:var(--soft);max-width:62ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;padding:8px max(3vw,16px) 24px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;width:100%;max-width:min(100%,calc(100vh - 120px));aspect-ratio:1;margin-inline:auto;justify-self:center}
+#stage svg{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#hint{position:absolute;left:10px;bottom:8px;font-size:13px;color:var(--soft);pointer-events:none}
+aside{background:var(--panel);border-radius:10px;padding:14px 16px 16px;display:grid;gap:14px}
+aside h2{font-size:15px;margin:0 0 6px;font-weight:700}
+.seg{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button,select{font:inherit;font-size:15px;min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--soft)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+select{width:100%;font-size:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.checks{display:grid;gap:4px}
+.checks label{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}
+.checks input{width:20px;height:20px;accent-color:var(--ink)}
+#list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+#list li{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+#list li.sel{border-color:var(--soft);background:var(--bg)}
+.dot{width:22px;height:22px;border-radius:50%;display:inline-block}
+.dot.t{box-shadow:0 0 0 3px var(--gold)}
+.nm{font-weight:700}.pos{color:var(--soft);font-size:13px}
+.step{display:flex;gap:4px;align-items:center}
+.step button{min-height:36px;min-width:36px;padding:0 6px}
+.step b{min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums}
+details{border-top:1px solid var(--rule);padding-top:10px}
+summary{cursor:pointer;font-weight:700;font-size:15px;min-height:32px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;margin-top:6px}
+td,th{padding:4px 4px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--soft)}
+.tw{overflow-x:auto}
+.note{font-size:13px;color:var(--soft);margin:6px 0 0}
+#msg{font-size:13px;color:var(--soft);min-height:1.2em}
+svg text{font-family:"Hanken Grotesk",system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Electric field explorer</h1>
+  <p>Drag charges, change their values, and compare the field each source makes at the target.</p>
+</header>
+<main>
+  <div id="stage">
+    <svg id="svg" viewBox="-5.5 -5.5 11 11" role="img" aria-label="Diagram of point charges, field lines and field arrows"></svg>
+    <div id="hint">Grid: 1 square = 0.10 m · charges in nC</div>
+  </div>
+  <aside>
+    <section>
+      <h2>Show</h2>
+      <div class="seg" role="group" aria-label="Arrow quantity">
+        <button id="mE" aria-pressed="true">Field E</button><button id="mF" aria-pressed="false">Force F</button>
+      </div>
+      <div class="checks" style="margin-top:8px">
+        <label><input type="checkbox" id="cArrows" checked> Arrows at the target</label>
+        <label><input type="checkbox" id="cNet" checked> Net arrow</label>
+        <label><input type="checkbox" id="cLines" checked> Field lines</label>
+        <label><input type="checkbox" id="cSrcOnly" checked> Leave the target out of the field lines</label>
+        <label><input type="checkbox" id="cGrid" checked> Grid and axes</label>
+        <label><input type="checkbox" id="cSnap" checked> Snap to grid</label>
+      </div>
+      <div class="seg" role="group" aria-label="Arrow lengths" style="margin-top:8px">
+        <button id="lP" aria-pressed="true">Proportional</button><button id="lR" aria-pressed="false">Ranked</button>
+      </div>
+      <p class="note" id="lenNote"></p>
+    </section>
+    <section>
+      <h2>Charges</h2>
+      <ul id="list"></ul>
+      <div class="row" style="margin-top:8px">
+        <button id="bAdd">Add charge</button>
+        <button id="bTarget">Make target</button>
+        <button id="bDel">Remove</button>
+        <button id="bUndo" title="Undo (Ctrl+Z)">Undo</button>
+      </div>
+    </section>
+    <section>
+      <h2>Start from</h2>
+      <div class="row">
+        <select id="preset" aria-label="Preset">
+          <option value="">Choose a layout…</option>
+          <option value="ex">Target with three sources</option>
+          <option value="quad">New Quadruplets problem</option>
+          <option value="single">Single positive charge</option>
+          <option value="dipole">Dipole</option>
+          <option value="two">Two positive charges</option>
+          <option value="uneq">Unequal pair (+3, −1)</option>
+        </select>
+      </div>
+    </section>
+    <details id="nums">
+      <summary>Numbers at the target</summary>
+      <div id="numOut"></div>
+    </details>
+    <div class="row"><button id="bCopy">Copy picture</button><span id="msg" role="status"></span></div>
+  </aside>
+</main>
+<script>
+{
+const K=8.9875517923e9, NC=1e-9, GRID_M=0.10;
+const R=0.28, LMAX=2.2, LMIN=0.55, VIEW=5.5, TRACE=6.2;
+const STEP=0.04, MAXSTEP=3000, SEED=0.16, STOP=0.2, EPS=0.03, PER_Q=8;
+const svg=document.getElementById('svg'), NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+
+let S={charges:[],target:0,sel:0,mode:'E',len:'P',arrows:true,net:true,lines:true,srcOnly:true,grid:true,snap:true};
+let hist=[];
+const PRESETS={
+  ex:()=>({charges:[{x:2,y:0,q:1},{x:0,y:-1,q:2},{x:-1,y:0,q:-1},{x:-1,y:2,q:-1}],target:0}),
+  single:()=>({charges:[{x:0,y:0,q:1}],target:-1}),
+  dipole:()=>({charges:[{x:-2,y:0,q:1},{x:2,y:0,q:-1}],target:-1}),
+  two:()=>({charges:[{x:-2,y:0,q:1},{x:2,y:0,q:1}],target:-1}),
+  uneq:()=>({charges:[{x:-2,y:0,q:3},{x:2,y:0,q:-1}],target:-1}),
+  quad:()=>{const p=a=>a[Math.floor(Math.random()*a.length)],Q=[-3,-2,-1,1,2,3];
+    return {charges:[{x:p([1,2]),y:p([1,2]),q:p(Q)},{x:-p([1,2]),y:p([1,2]),q:p(Q)},{x:-p([1,2]),y:-p([1,2]),q:p(Q)},{x:p([1,2]),y:-p([1,2]),q:p(Q)}],target:0}}
+};
+
+function load(){
+  let d=window.claude?.hot?.data;
+  if(!d||!d.charges){try{d=JSON.parse(localStorage.getItem('efx-state-v1')||'null')}catch(e){d=null}}
+  if(d&&Array.isArray(d.charges)&&d.charges.length){Object.assign(S,d)}else{Object.assign(S,PRESETS.ex(),{sel:0})}
+}
+function save(){try{localStorage.setItem('efx-state-v1',JSON.stringify(S))}catch(e){}}
+function push(){hist.push(JSON.stringify({charges:S.charges,target:S.target,sel:S.sel}));if(hist.length>80)hist.shift()}
+function undo(){const h=hist.pop();if(!h)return;Object.assign(S,JSON.parse(h));renderAll()}
+
+/* ---------- physics (grid units for shape, SI for numbers) ---------- */
+function Eshape(x,y,cs){let ex=0,ey=0;for(const c of cs){const dx=x-c.x,dy=y-c.y;let r2=dx*dx+dy*dy;if(r2<EPS*EPS)r2=EPS*EPS;const r3=r2*Math.sqrt(r2);ex+=c.q*dx/r3;ey+=c.q*dy/r3}return [ex,ey]}
+function Esi(src,tx,ty){const dx=(tx-src.x)*GRID_M,dy=(ty-src.y)*GRID_M,r2=dx*dx+dy*dy;if(r2<1e-20)return [0,0];const f=K*src.q*NC/(r2*Math.sqrt(r2));return [f*dx,f*dy]}
+function rk2(x,y,cs,h){let [a,b]=Eshape(x,y,cs);let m=Math.hypot(a,b);if(m<1e-9)return null;const xm=x+.5*h*a/m,ym=y+.5*h*b/m;[a,b]=Eshape(xm,ym,cs);m=Math.hypot(a,b);if(m<1e-9)return null;return [x+h*a/m,y+h*b/m]}
+const out=(x,y)=>Math.abs(x)>TRACE||Math.abs(y)>TRACE;
+function trace(sx,sy,cs,h,stopAt){const p=[[sx,sy]];let x=sx,y=sy;
+  for(let i=0;i<MAXSTEP;i++){for(const c of stopAt){if(Math.hypot(x-c.x,y-c.y)<STOP){p.push([c.x,c.y]);return {p,hit:true}}}
+    if(out(x,y))return {p,hit:false};const n=rk2(x,y,cs,h);if(!n)return {p,hit:false};[x,y]=n;p.push(n)}
+  return {p,hit:false}}
+function fieldLines(cs){
+  const pos=cs.filter(c=>c.q>0),neg=cs.filter(c=>c.q<0),L=[];
+  for(const c of pos){const n=Math.abs(c.q)*PER_Q;for(let i=0;i<n;i++){const a=2*Math.PI*i/n+.3;const t=trace(c.x+SEED*Math.cos(a),c.y+SEED*Math.sin(a),cs,STEP,neg);if(t.p.length>1)L.push(t.p)}}
+  for(const c of neg){const n=Math.abs(c.q)*PER_Q;for(let i=0;i<n;i++){const a=2*Math.PI*i/n+.3;const t=trace(c.x+SEED*Math.cos(a),c.y+SEED*Math.sin(a),cs,-STEP,pos);if(!t.hit&&t.p.length>1)L.push(t.p.reverse())}}
+  return L}
+
+/* ---------- drawing ---------- */
+const STY=new Set(['fill','stroke','stop-color']);
+const el=(t,a,parent)=>{const e=document.createElementNS(NS,t);let st='';for(const k in a){const v=a[k];if(STY.has(k)&&String(v).includes('var('))st+=k+':'+v+';';else e.setAttribute(k,v)}if(st)e.setAttribute('style',st+(a.style||''));(parent||svg).appendChild(e);return e};
+const Y=y=>-y;
+function names(){let k=0;return S.charges.map((c,i)=>i===S.target?'q_t':'q_'+(++k))}
+function sub(name){return name.slice(2)}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function defs(){
+  const d=el('defs',{});
+  for(const [id,col] of [['pos','var(--pos)'],['neg','var(--neg)'],['net','var(--net)']]){
+    const m=el('marker',{id:'h'+id,viewBox:'0 0 10 10',refX:'8',refY:'5',markerWidth:'4.2',markerHeight:'4.2',orient:'auto-start-reverse',markerUnits:'strokeWidth'},d);
+    el('path',{d:'M0,0 L10,5 L0,10 z',fill:col},m)}
+  for(const [id,col] of [['gp','var(--pos)'],['gn','var(--neg)']]){
+    const g=el('radialGradient',{id:id,cx:'.35',cy:'.32',r:'.75'},d);
+    el('stop',{offset:'0','stop-color':'#ffffff','stop-opacity':'.85'},g);
+    el('stop',{offset:'.35','stop-color':col},g);
+    el('stop',{offset:'1','stop-color':col},g)}
+}
+function draw(){
+  svg.textContent='';defs();
+  const cs=S.charges;
+  if(S.grid){const g=el('g',{});
+    for(let i=-5;i<=5;i++){el('line',{x1:i,y1:-VIEW,x2:i,y2:VIEW,stroke:i?'var(--grid)':'var(--axis)','stroke-width':i?.025:.035},g);el('line',{x1:-VIEW,y1:i,x2:VIEW,y2:i,stroke:i?'var(--grid)':'var(--axis)','stroke-width':i?.025:.035},g)}
+    el('text',{x:5.3,y:-.15,'font-size':.32,fill:'var(--soft)','text-anchor':'end'},g).textContent='x';
+    el('text',{x:.15,y:-5.15,'font-size':.32,fill:'var(--soft)'},g).textContent='y';}
+  if(S.lines){
+    const lc=(S.srcOnly&&S.target>=0&&cs.length>1)?cs.filter((_,i)=>i!==S.target):cs;
+    const g=el('g',{fill:'none',stroke:'var(--line)','stroke-width':.028,'stroke-linejoin':'round',opacity:.85});
+    const heads=el('g',{fill:'var(--line)',opacity:.85});
+    for(const p of fieldLines(lc)){
+      el('polyline',{points:p.map(([x,y])=>x.toFixed(3)+','+Y(y).toFixed(3)).join(' ')},g);
+      const n=p.length;if(n<12)continue;const mid=n>>1,idx=[mid];for(let k=mid+90;k<n-8;k+=90)idx.push(k);for(let k=mid-90;k>8;k-=90)idx.push(k);
+      for(const k of idx){const [x1,y1]=p[k-1],[x2,y2]=p[k+1]||p[k];const a=Math.atan2(y2-y1,x2-x1),s=.16,w=.4;const [x,y]=p[k];
+        const pts=[[x+s*.6*Math.cos(a),y+s*.6*Math.sin(a)],[x-s*Math.cos(a-w),y-s*Math.sin(a-w)],[x-s*Math.cos(a+w),y-s*Math.sin(a+w)]];
+        if(Math.abs(x)<VIEW&&Math.abs(y)<VIEW)el('polygon',{points:pts.map(([u,v])=>u.toFixed(3)+','+Y(v).toFixed(3)).join(' ')},heads)}}
+  }
+  const nm=names();
+  let arrowInfo=null;
+  if(S.arrows&&S.target>=0&&cs.length>1){
+    const t=cs[S.target],qt=t.q*NC,force=S.mode==='F';
+    const con=cs.map((c,i)=>{if(i===S.target)return null;let [vx,vy]=Esi(c,t.x,t.y);if(force){vx*=qt;vy*=qt}return {i,c,vx,vy,m:Math.hypot(vx,vy)}}).filter(Boolean);
+    const nx=con.reduce((s,a)=>s+a.vx,0),ny=con.reduce((s,a)=>s+a.vy,0),nm2=Math.hypot(nx,ny);
+    let L;
+    if(S.len==='P'){const mx=Math.max(...con.map(a=>a.m),nm2)||1;L=con.map(a=>a.m/mx*LMAX);var netL=nm2/mx*LMAX}
+    else{const o=con.map((a,k)=>[a.m,k]).sort((a,b)=>a[0]-b[0]);L=[];o.forEach(([_,k],r)=>L[k]=con.length===1?LMAX:LMIN+r/(con.length-1)*(LMAX-LMIN));var netL=LMAX}
+    const g=el('g',{});
+    const arrow=(vx,vy,len,cls,label,wide)=>{const m=Math.hypot(vx,vy);if(m<1e-30||len<.02)return;const ux=vx/m,uy=vy/m,ox=t.x+R*ux,oy=t.y+R*uy,tx=ox+ux*len,ty=oy+uy*len;
+      el('line',{x1:ox,y1:Y(oy),x2:tx-ux*.08,y2:Y(ty-uy*.08),stroke:`var(--${cls})`,'stroke-width':wide?.075:.045,'marker-end':`url(#h${cls})`,'stroke-linecap':'round'},g);
+      const lb=el('text',{x:tx+ux*.34,y:Y(ty+uy*.34)+.11,'font-size':wide?.36:.32,'font-weight':700,fill:`var(--${cls})`,'text-anchor':'middle','paint-order':'stroke',stroke:'var(--bg)','stroke-width':.09},g);
+      const [a,b]=label;lb.textContent=a;const ts=el('tspan',{'font-size':wide?.24:.22,dy:.08},lb);ts.textContent=b};
+    if(S.net)arrow(nx,ny,netL,'net',[force?'F':'E','net'],true);
+    con.forEach((a,k)=>arrow(a.vx,a.vy,L[k],a.c.q>0?'pos':'neg',[force?'F':'E',sub(nm[a.i])],false));
+    arrowInfo={con,nx,ny,t};
+  }
+  cs.forEach((c,i)=>{const g=el('g',{'data-i':i,style:'cursor:grab'});
+    if(i===S.sel)el('circle',{cx:c.x,cy:Y(c.y),r:R+.17,fill:'none',stroke:'var(--soft)','stroke-width':.035,'stroke-dasharray':'.1 .08'},g);
+    el('circle',{cx:c.x,cy:Y(c.y),r:R,fill:c.q>0?'url(#gp)':'url(#gn)',stroke:i===S.target?'var(--gold)':(c.q>0?'var(--pos)':'var(--neg)'),'stroke-width':i===S.target?.09:.03},g);
+    const sign=c.q>0?'+':'−';
+    const lb=el('text',{x:c.x,y:Y(c.y)+R+.36,'font-size':.3,'text-anchor':'middle',fill:'var(--ink)','paint-order':'stroke',stroke:'var(--bg)','stroke-width':.08},g);
+    lb.textContent='q';const s=el('tspan',{'font-size':.21,dy:.07},lb);s.textContent=sub(nm[i])==='t'?'target':sub(nm[i]);
+    const v=el('text',{x:c.x,y:Y(c.y)+R+.7,'font-size':.26,'text-anchor':'middle',fill:'var(--soft)','paint-order':'stroke',stroke:'var(--bg)','stroke-width':.08},g);v.textContent=sign+Math.abs(c.q)+' nC';
+    el('circle',{cx:c.x,cy:Y(c.y),r:R+.2,fill:'transparent'},g);
+  });
+  numbers(arrowInfo,nm);
+  $('lenNote').textContent=S.len==='P'?'Arrow lengths are to scale, including the net arrow.':'Ranked: lengths keep the order of sizes, not the ratios. The net arrow shows direction only.';
+}
+function fmt(v,u){if(!isFinite(v))return '—';if(v===0)return '0 '+u;const e=Math.floor(Math.log10(Math.abs(v)));const m=v/10**e;const mm=Math.abs(m).toFixed(2);return (v<0?'−':'')+mm+(e?' × 10'+String(e).replace('-','⁻').replace(/\d/g,d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]):'')+(u?' '+u:'')}
+function numbers(A,nm){
+  const o=$('numOut');
+  if(!A){o.innerHTML='<p class="note">Pick a target and add at least one other charge to see numbers.</p>';return}
+  const {con,t}=A,force=S.mode==='F',u=force?'N':'N/C';
+  // always show E table, plus force summary
+  const E=con.map(a=>{const [x,y]=Esi(a.c,t.x,t.y);return {n:nm[a.i],x,y}});
+  const ex=E.reduce((s,a)=>s+a.x,0),ey=E.reduce((s,a)=>s+a.y,0),em=Math.hypot(ex,ey),th=Math.atan2(ey,ex)*180/Math.PI;
+  const F=Math.abs(t.q)*NC*em;
+  const rows=E.map(a=>`<tr><td>E from q${sub(a.n)}</td><td>${fmt(a.x,'')}</td><td>${fmt(a.y,'')}</td></tr>`).join('');
+  o.innerHTML=`<div class="tw"><table><thead><tr><th></th><th>Eₓ (N/C)</th><th>E_y (N/C)</th></tr></thead><tbody>${rows}<tr><td><b>Net E</b></td><td><b>${fmt(ex,'')}</b></td><td><b>${fmt(ey,'')}</b></td></tr></tbody></table></div>
+  <p class="note">|E| = ${fmt(em,'N/C')} · θ = ${th.toFixed(1)}° from +x, counterclockwise<br>|F| on the target = ${fmt(F,'N')}, ${t.q>0?'parallel':'antiparallel'} to E (target is ${t.q>0?'+':'−'}${Math.abs(t.q)} nC)</p>`;
+}
+function list(){
+  const nm=names();
+  $('list').innerHTML=S.charges.map((c,i)=>`<li data-i="${i}" class="${i===S.sel?'sel':''}"><span class="dot ${i===S.target?'t':''}" style="background:var(--${c.q>0?'pos':'neg'})"></span><span><span class="nm">${nm[i]==='q_t'?'Target':'q'+sub(nm[i])}</span> <span class="pos">(${fmtc(c.x)}, ${fmtc(c.y)})</span></span><span class="step"><button data-d="-1" data-i="${i}" aria-label="Decrease charge">−</button><b>${c.q>0?'+':'−'}${Math.abs(c.q)}</b><button data-d="1" data-i="${i}" aria-label="Increase charge">+</button></span></li>`).join('');
+  $('bAdd').disabled=S.charges.length>=6;$('bDel').disabled=S.charges.length<=1;$('bUndo').disabled=!hist.length;
+  $('bTarget').textContent=S.sel===S.target?'Clear target':'Make target';
+  $('mE').setAttribute('aria-pressed',S.mode==='E');$('mF').setAttribute('aria-pressed',S.mode==='F');
+  $('lP').setAttribute('aria-pressed',S.len==='P');$('lR').setAttribute('aria-pressed',S.len==='R');
+  for(const [id,k] of [['cArrows','arrows'],['cNet','net'],['cLines','lines'],['cSrcOnly','srcOnly'],['cGrid','grid'],['cSnap','snap']])$(id).checked=S[k];
+}
+const fmtc=v=>Number.isInteger(v)?String(v):v.toFixed(1);
+let raf=0;function renderAll(){list();draw();save()}
+function soon(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;draw()})}
+
+/* ---------- interaction ---------- */
+function toUser(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return [q.x,-q.y]}
+let drag=null;
+svg.addEventListener('pointerdown',e=>{const g=e.target.closest('g[data-i]');if(!g)return;const i=+g.dataset.i;push();S.sel=i;drag={i,moved:false};svg.setPointerCapture(e.pointerId);list();soon()});
+svg.addEventListener('pointermove',e=>{if(!drag)return;let [x,y]=toUser(e);const lim=5;x=Math.max(-lim,Math.min(lim,x));y=Math.max(-lim,Math.min(lim,y));
+  if(S.snap){x=Math.round(x);y=Math.round(y)}else{x=Math.round(x*10)/10;y=Math.round(y*10)/10}
+  const c=S.charges[drag.i];if(c.x!==x||c.y!==y){c.x=x;c.y=y;drag.moved=true;soon()}});
+const end=()=>{if(!drag)return;if(!drag.moved)hist.pop();drag=null;renderAll()};
+svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+$('list').addEventListener('click',e=>{const b=e.target.closest('button');const li=e.target.closest('li');if(!li)return;const i=+li.dataset.i;
+  if(b){push();let q=S.charges[i].q+ +b.dataset.d;if(q===0)q+= +b.dataset.d;S.charges[i].q=Math.max(-3,Math.min(3,q))}
+  S.sel=i;renderAll()});
+$('bAdd').onclick=()=>{push();const taken=new Set(S.charges.map(c=>c.x+','+c.y));let spot=[0,0];
+  outer:for(let r=0;r<6;r++)for(let x=-r;x<=r;x++)for(let y=-r;y<=r;y++){if(!taken.has(x+','+y)){spot=[x,y];break outer}}
+  S.charges.push({x:spot[0],y:spot[1],q:1});S.sel=S.charges.length-1;renderAll()};
+$('bDel').onclick=()=>{if(S.charges.length<=1)return;push();const i=S.sel;S.charges.splice(i,1);if(S.target===i)S.target=-1;else if(S.target>i)S.target--;S.sel=Math.max(0,i-1);renderAll()};
+$('bTarget').onclick=()=>{push();S.target=S.sel===S.target?-1:S.sel;renderAll()};
+$('bUndo').onclick=undo;
+const tog=(id,k)=>$(id).addEventListener('change',e=>{S[k]=e.target.checked;renderAll()});
+tog('cArrows','arrows');tog('cNet','net');tog('cLines','lines');tog('cSrcOnly','srcOnly');tog('cGrid','grid');tog('cSnap','snap');
+$('mE').onclick=()=>{S.mode='E';renderAll()};$('mF').onclick=()=>{S.mode='F';renderAll()};
+$('lP').onclick=()=>{S.len='P';renderAll()};$('lR').onclick=()=>{S.len='R';renderAll()};
+$('preset').addEventListener('change',e=>{const f=PRESETS[e.target.value];if(!f)return;push();Object.assign(S,f(),{sel:0});if(S.target<0){S.lines=true}else{S.arrows=true}e.target.value='';renderAll()});
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}
+  if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
+  const c=S.charges[S.sel];if(!c)return;const st=S.snap?1:.1;
+  const mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,st],ArrowDown:[0,-st]}[e.key];
+  if(mv){e.preventDefault();push();c.x=Math.max(-5,Math.min(5,Math.round((c.x+mv[0])*10)/10));c.y=Math.max(-5,Math.min(5,Math.round((c.y+mv[1])*10)/10));renderAll()}
+  else if(e.key==='Delete'||e.key==='Backspace'){if(document.activeElement===document.body||svg.contains(document.activeElement)){e.preventDefault();$('bDel').click()}}
+});
+$('bCopy').onclick=async()=>{const msg=$('msg');try{
+  const probe=document.createElement('span');document.body.appendChild(probe);
+  const col=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+  let s=new XMLSerializer().serializeToString(svg);
+  for(const v of ['--pos','--neg','--net','--gold','--line','--grid','--axis','--soft','--ink','--bg'])s=s.split(`var(${v})`).join(col(v));
+  const bg=col('--bg');probe.remove();
+  s=s.replace('<svg','<svg width="1600" height="1600"');
+  const img=new Image();const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
+  const blob=await new Promise((res,rej)=>{img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=1600;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,1600,1600);x.drawImage(img,0,0,1600,1600);c.toBlob(res,'image/png')};img.onerror=rej;img.src=url});
+  await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);msg.textContent='Copied. Paste it into slides or a doc.';
+}catch(err){msg.textContent='Copy isn’t allowed here. Take a screenshot instead.'}};
+
+load();
+window.claude?.hot?.snapshot?.(()=>S);
+renderAll();
+}
+</script>
+</body>
+</html>
